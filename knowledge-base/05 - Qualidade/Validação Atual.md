@@ -5,9 +5,9 @@ status: ATUALIZADO
 classificacao: NÃO VERIFICÁVEL
 nivel: {correcao: 0, testes: 0, acoplamento: 0, clareza: 0, seguranca: 0, robustez: 0, aderencia: 0, portabilidade: 0}
 fonte_codigo: [test/, qa/, .github/workflows/flutter-ci.yml]
-sha: 73f52c5
+sha: fbaabd1
 confianca: alta
-atualizado: 2026-12-14
+atualizado: 2026-12-15
 ---
 
 # Qualidade e Validação Atual
@@ -147,6 +147,42 @@ rodada permanece nos registros de auditoria; esta nota consolida o estado vigent
   [[Runbook — diff do schema remoto]] criado.
 - **Pendente:** o remoto Supabase não foi comparado com as migrations nesta
   rodada (credenciais ausentes). Ver o runbook.
+
+## Rodada 2026-12-15 — busca pública quebrada e drift de `exams.year`
+
+- **Origem:** sondagem somente leitura da Data API depois de o projeto voltar a
+  resolver DNS. `supabase migration list --linked` continua inexequível
+  (sem token/senha), então a evidência é indireta.
+- **Falha confirmada em produção:** `rpc/search_exams` respondia
+  `42804: Returned type smallint does not match expected type integer in column 7`
+  para qualquer termo, inclusive sem correspondência. Causa: `public.exams.year`
+  é `smallint` no remoto (`year=eq.40000` → `22003 out of range`) e `integer` no
+  schema versionado. `SupabaseSearchRepository` não tem fallback.
+- **Correção local (não aplicada no remoto):**
+  `202612150001_search_exams_type_safe.sql` projeta `year::integer` e
+  `202612150002_reconcile_exams_year_type.sql` alarga a coluna para `integer`
+  apenas se estiver `smallint`, falhando em tipos inesperados.
+- **Testes:** novo `supabase/tests/search_exams.sql`, ligado a
+  `scripts/local_db_test.sh`, cobre busca com resultados, sem resultados,
+  consulta vazia/branca/nula, filtros `p_year`/`p_disciplina`/`p_limit`,
+  contrato de tipos lido por `SupabaseSearchRepository`, grants `anon`,
+  regressão do cast e um probe `plpgsql` que reproduz o `42804`.
+  `bash scripts/local_db_test.sh` → **exit 0**. O teste falha de propósito
+  (exit 3) quando o cast é removido da função, o que valida a guarda.
+- **Dart:** `test/search_repository_contract_test.dart` valida a leitura do RPC
+  pelo repositório e os parâmetros enviados (`p_query`, `p_year`, `p_limit`,
+  `p_offset`).
+- **Limite do harness:** o PostgreSQL 18 aplica coerção implícita na saída de
+  funções SQL; o `42804` só é reproduzível em `plpgsql`. Por isso a regressão é
+  protegida por checagem estrutural (`e.year::integer`), não apenas pela chamada.
+- **Keepalive:** execução manual `49453006582` (2026-12-15 03:11 UTC) passou. As
+  falhas de 13/12 22:50 e 14/12 10:44 foram `curl` exit 6 por DNS, não defeito
+  do workflow.
+- **Estado em produção:** a busca continua quebrada até a migration ser
+  aplicada no remoto; nada foi alterado lá.
+- **Não verificado:** aplicação das migrations no remoto, `db diff --linked`,
+  histórico oficial de migrations e comportamento da busca corrigida contra
+  produção.
 
 ## Baseline histórica
 

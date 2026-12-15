@@ -5,10 +5,36 @@ status: PARCIAL
 classificacao: REFATORAR
 nivel: {correcao: 4, testes: 3, acoplamento: 3, clareza: 3, seguranca: 4, robustez: 3, aderencia: 2, portabilidade: 4}
 fonte_codigo: [supabase/migrations, supabase/tests, scripts/local_db_test.sh, docs/historico/sql]
-sha: 05a8fc1aab92d43f58ad7da8b24e710f9874d281
+sha: fbaabd1
 confianca: alta
-atualizado: 2026-12-01
+atualizado: 2026-12-15
 ---
+
+## Sondagem somente leitura em 2026-12-15
+
+- `supabase migration list --linked` e `db diff --linked` continuam
+  inexequíveis neste ambiente (sem `SUPABASE_ACCESS_TOKEN`/`SUPABASE_DB_PASSWORD`).
+  A evidência abaixo veio da Data API com a chave publicável e mostra o que
+  `anon`/`authenticated` enxergam — não é o histórico de migrations.
+- O projeto voltou a responder: `GET /rest/v1/profiles?select=id&limit=1` → 200
+  com linha real e `/auth/v1/health` → 200 (GoTrue `v2.199.0`).
+- Presentes no remoto: `communities`, `community_members`,
+  `community_candidates`, `questions.question_type`, `questions.stable_id`,
+  `questions_stable_id_log`, `exams.search_vector` e `my_graded_attempts`
+  (retorna `42501` para `anon`, efeito de `202612050003`). Ausentes:
+  `media_assets.license`/`author_name` (`202612040002`), `source_follows`
+  (`202612050004`) e `user_data_exports` (`202612140001`).
+- Portanto o remoto está **pelo menos em `202612050003`**, e não em
+  `20261201131729` como registrava a revalidação de 2026-12-01. As migrations de
+  `private` (Turso) não são observáveis pela Data API; a contagem exata segue
+  pendente do CLI. Ver
+  [[../../05 - Qualidade/Runbook — diff do schema remoto|runbook do schema]].
+- **Drift confirmado em `public.exams.year`:** remoto `smallint`, repositório
+  `integer` (`202609210001_core.sql:27`), e nenhuma migration local usa
+  `smallint`. Isso quebrava `public.search_exams` com
+  `42804: Returned type smallint does not match expected type integer in column 7`.
+  Correção preparada em `202612150001_search_exams_type_safe.sql` e
+  `202612150002_reconcile_exams_year_type.sql`, ainda **não aplicadas**.
 
 ## Revalidação em 2026-12-01
 
