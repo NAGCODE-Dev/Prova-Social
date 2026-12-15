@@ -65,7 +65,7 @@ O aplicativo foi desenvolvido para celular primeiro:
 
 - Interface rápida e responsiva
 - Target de toque ~48×48 px
-- Tema escuro fixo no app, por decisão (ADR-0001); o site mantém a paleta clara
+- Tema escuro fixo no app, por decisão (ADR-0001); o site também é escuro desde 2026-12-05 (AGENTS.md §3)
 - Suporte à redução de movimento
 - Loading que preserva o formato da página
 
@@ -158,15 +158,15 @@ Listado para que a promessa do produto e o estado real do app não se confundam:
 
 - **Explicação de questão**: `Question` não tem campo de explicação e a revisão mostra apenas o gabarito. Depende de conteúdo, não só de interface.
 - **Seguir provas, bancas e concursos**: só `topic_follows` (assuntos) é usado pelo app. As tabelas `profile_follows`, `collections` e `collection_exams` têm migration local (`supabase/migrations/202611070001_social_graph.sql`), mas o app ainda não as usa e nenhuma migration desta rodada foi aplicada ao projeto Supabase remoto.
-- **Comunidades**: não há entidade, tela ou consulta de comunidade.
+- **Comunidades dinâmicas e moderação**: já existem entidade, migration, repositório e tela (listar/criar/entrar/sair, status e membros). Falta a promoção automática e o ciclo de vida/moderação completos (P3.4 parcial).
 - **Questões discursivas**: o modelo e o serviço de publicação no código aceitam questões abertas com resposta esperada/rubrica opcionais, sem correção objetiva automática. A migration correspondente existe no repositório; o estado remoto do Supabase não foi verificado nesta rodada.
 - **Importação por imagem ou câmera**: só PDF, JSON e criação manual existem. O OCR recebe página de PDF (`lib/core/import/ocr_service_native.dart`), não arquivo de imagem; não há `image_picker`, pacote `camera` nem permissão `CAMERA`. Fora do escopo por decisão (ADR-0006, alternativa A, 2026-11-07) — implementar exige ADR próprio, prova de conceito sobre foto e benchmark dos motores em aparelho.
-- **Tema claro no app**: não faz parte do app por decisão (ADR-0001). O app é dark-only esmeralda; o site mantém a paleta clara e tem teste próprio de contraste.
+- **Tema claro no app**: não faz parte do app por decisão (ADR-0001). O app é dark-only esmeralda; o site também é escuro desde 2026-12-05 e tem teste próprio de contraste (`site/tests/site.test.cjs`).
 
 ## 📦 Distribuição
 
 - **Flutter Web**: `/app/` ou rota oficial
-- **APK por arquitetura**: releases novas distribuem apenas os APKs menores (`arm64-v8a`, `armeabi-v7a` e `x86_64`); o site e o atualizador escolhem o compatível quando reconhecem a ABI. Sem ABI reconhecida, o destino é a página da release, não um universal que não existe. O APK universal (`prova-social-android.apk`/`app-release.apk`) continua como fallback somente para releases antigas.
+- **APK por arquitetura**: releases novas publicam os splits menores (`arm64-v8a`, `armeabi-v7a` e `x86_64`) e também um APK universal (`app-release.apk`). O site e o atualizador escolhem o split compatível quando reconhecem a ABI; sem ABI reconhecida, abrem a página da release. O universal serve como fallback manual de instalação e para releases antigas (`prova-social-android.apk`).
 - **Site**: `https://prova-social.pages.dev/`
 - **Atualizações**: O app consulta releases do GitHub de forma resiliente
 
