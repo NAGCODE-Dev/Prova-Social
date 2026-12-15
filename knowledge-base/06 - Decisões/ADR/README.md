@@ -66,6 +66,7 @@ O template está em [[ADR|ADR]]. A síntese que originou a lista está em
 | ADR-0012 | Acessibilidade, tema claro/escuro e meta de contraste | 14, 16 | Média | aceito |
 | ADR-0018 | Entrega de pacotes estruturados pelo Turso | 7, 10, 12 | Média | aceito; rollout externo pendente |
 | ADR-0019 | Onboarding sem questão fictícia interativa | produto, UI/UX, acessibilidade | Média | aceito |
+| ADR-0020 | Escala de interface escolhida pela pessoa | acessibilidade, UI/UX | Alta | aceito |
 
 ## Pendências e etapas futuras
 
@@ -102,6 +103,8 @@ Criados em 2026-11-05; aceitos em 2026-11-07:
 - [[ADR-0012 - Acessibilidade, tema e contraste|ADR-0012 — Acessibilidade, tema e contraste]]
 - [[ADR-0018 - Entrega de pacotes estruturados pelo Turso|ADR-0018 — Entrega de pacotes estruturados pelo Turso]]
 - [[ADR-0019 - Onboarding híbrido com mini-demo interativo|ADR-0019 — Onboarding sem questão fictícia interativa]] (aceito)
+- [[ADR-0020 - Escala de interface escolhida pela pessoa|ADR-0020 — Escala de interface escolhida pela pessoa]] (aceito)
+- [[ADR-0021 - Exportação de dados da conta|ADR-0021 — Exportação de dados da conta]] (aceito em 2026-12-14)
 
 A tabela acima mantém o texto original da proposta. Dois títulos de arquivo
 foram ajustados ao que a medição mostrou, e a correção está no `## Contexto`
