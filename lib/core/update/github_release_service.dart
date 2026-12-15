@@ -31,6 +31,21 @@ class GithubReleaseService {
   static const _latestRelease =
       'https://api.github.com/repos/NAGCODE-Dev/Prova-Social/releases/latest';
 
+  /// Todo link de release precisa ficar sob o repositório oficial.
+  static const _trustedReleasePathPrefix =
+      '/NAGCODE-Dev/Prova-Social/releases/';
+
+  /// Aceita apenas URLs HTTPS do repositório oficial, sem userinfo nem porta
+  /// alternativa. O payload vem da API do GitHub, mas um proxy, DNS adulterado
+  /// ou resposta comprometida não deve transformar o banner de atualização em
+  /// abertura de URL arbitrária no aparelho.
+  static bool isTrustedReleaseUri(Uri uri) =>
+      uri.scheme == 'https' &&
+      uri.host == 'github.com' &&
+      uri.userInfo.isEmpty &&
+      uri.port == 443 &&
+      uri.path.startsWith(_trustedReleasePathPrefix);
+
   Future<ReleaseInfo?> findUpdate() async {
     final package = await PackageInfo.fromPlatform();
     final response = await http
@@ -55,16 +70,23 @@ class GithubReleaseService {
     final apk = selectApkAsset(assets, abi: abi);
 
     final releaseUrl = Uri.tryParse(json['html_url'] as String? ?? '');
-    final downloadUrl = Uri.tryParse(
+    if (releaseUrl == null || !isTrustedReleaseUri(releaseUrl)) {
+      debugPrint('[UPDATE_CHECK] link de release fora da allowlist');
+      return null;
+    }
+    final parsedDownload = Uri.tryParse(
       apk?['browser_download_url'] as String? ?? '',
     );
-    if (releaseUrl == null) return null;
+    final downloadUrl =
+        parsedDownload != null && isTrustedReleaseUri(parsedDownload)
+        ? parsedDownload
+        : releaseUrl;
 
     return ReleaseInfo(
       version: tag,
       name: json['name'] as String? ?? 'Prova Social $tag',
       notes: json['body'] as String? ?? '',
-      downloadUrl: downloadUrl ?? releaseUrl,
+      downloadUrl: downloadUrl,
       releaseUrl: releaseUrl,
     );
   }

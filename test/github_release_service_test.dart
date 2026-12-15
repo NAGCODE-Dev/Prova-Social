@@ -63,4 +63,36 @@ void main() {
       );
     }
   });
+
+  test('aceita link de release e download do repositório oficial', () {
+    for (final url in [
+      'https://github.com/NAGCODE-Dev/Prova-Social/releases/tag/v1.2.3',
+      'https://github.com/NAGCODE-Dev/Prova-Social/releases/download/v1.2.3/app-arm64-v8a-release.apk',
+    ]) {
+      expect(
+        GithubReleaseService.isTrustedReleaseUri(Uri.parse(url)),
+        isTrue,
+        reason: url,
+      );
+    }
+  });
+
+  test('recusa link de release fora da allowlist', () {
+    for (final url in [
+      'https://evil.example/NAGCODE-Dev/Prova-Social/releases/tag/v1.2.3',
+      'https://github.com/atacante/Prova-Social/releases/tag/v1.2.3',
+      'https://github.com/NAGCODE-Dev/Prova-Social',
+      'http://github.com/NAGCODE-Dev/Prova-Social/releases/tag/v1.2.3',
+      'https://user@github.com/NAGCODE-Dev/Prova-Social/releases/tag/v1.2.3',
+      'https://github.com:8443/NAGCODE-Dev/Prova-Social/releases/tag/v1.2.3',
+      'provasocial://github.com/NAGCODE-Dev/Prova-Social/releases/tag/v1.2.3',
+      '/NAGCODE-Dev/Prova-Social/releases/tag/v1.2.3',
+    ]) {
+      expect(
+        GithubReleaseService.isTrustedReleaseUri(Uri.parse(url)),
+        isFalse,
+        reason: url,
+      );
+    }
+  });
 }

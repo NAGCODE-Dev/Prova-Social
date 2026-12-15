@@ -63,6 +63,10 @@ class _UpdateGateState extends State<UpdateGate> {
     try {
       final release = await widget.releaseService.findUpdate();
       if (release == null || !mounted) return;
+      if (!GithubReleaseService.isTrustedReleaseUri(release.downloadUrl)) {
+        debugPrint('[UPDATE_CHECK] download fora da allowlist');
+        return;
+      }
       _showBanner(release);
     } catch (error, stackTrace) {
       debugPrint('[UPDATE_CHECK] ignorada: ${error.runtimeType}');

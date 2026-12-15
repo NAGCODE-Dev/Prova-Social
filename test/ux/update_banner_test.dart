@@ -22,8 +22,12 @@ final _release = ReleaseInfo(
   version: '9.9.9',
   name: 'Prova Social 9.9.9',
   notes: '',
-  downloadUrl: Uri.parse('https://example.test/app.apk'),
-  releaseUrl: Uri.parse('https://example.test/release'),
+  downloadUrl: Uri.parse(
+    'https://github.com/NAGCODE-Dev/Prova-Social/releases/download/v9.9.9/app-arm64-v8a-release.apk',
+  ),
+  releaseUrl: Uri.parse(
+    'https://github.com/NAGCODE-Dev/Prova-Social/releases/tag/v9.9.9',
+  ),
 );
 
 Future<void> _onAndroid(Future<void> Function() body) async {
@@ -104,6 +108,30 @@ void main() {
       await tester.tap(find.text('Agora não'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(MaterialBanner), findsNothing);
+    });
+  });
+
+  testWidgets('release com link fora da allowlist não mostra banner', (
+    tester,
+  ) async {
+    await _onAndroid(() async {
+      SharedPreferences.setMockInitialValues({'onboarding_complete': true});
+      final service = _ReleaseService(
+        ReleaseInfo(
+          version: '9.9.9',
+          name: 'Prova Social 9.9.9',
+          notes: '',
+          downloadUrl: Uri.parse('https://evil.example/app.apk'),
+          releaseUrl: Uri.parse('https://evil.example/release'),
+        ),
+      );
+
+      await _pumpGate(tester, service);
+      await tester.pump(const Duration(milliseconds: 1700));
+      await tester.pumpAndSettle();
+
+      expect(service.calls, 1);
       expect(find.byType(MaterialBanner), findsNothing);
     });
   });
