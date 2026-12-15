@@ -25,6 +25,7 @@ document.querySelectorAll('[data-answer]').forEach(button => {
     document.querySelector('.score-ring').style.setProperty('--score', correct ? '100%' : '0%');
     document.querySelector('[data-result]').textContent = correct ? 'Você acertou este exercício.' : 'Este exercício precisa de revisão.';
     document.querySelector('[data-feedback]').textContent = '6 × 4 = 24: seis grupos de quatro unidades.';
+    document.querySelector('.mistake-callout')?.classList.toggle('feedback-ok', correct);
     document.querySelector('[data-review]').textContent = correct ? 'Nenhum erro nesta tentativa. Experimente com sua própria prova.' : 'Uma questão errada nesta tentativa. Revise a explicação e tente novamente.';
     document.querySelector('[data-answer-hint]').textContent = `Alternativa ${button.dataset.answer} selecionada.`;
     document.querySelector('[data-step="1"] [data-next]').disabled = false;
@@ -33,12 +34,32 @@ document.querySelectorAll('[data-answer]').forEach(button => {
 
 document.querySelector('[data-restart]').addEventListener('click', () => {
   document.querySelectorAll('[data-answer]').forEach(item => { item.classList.remove('selected'); item.setAttribute('aria-pressed', 'false'); });
+  document.querySelector('.mistake-callout')?.classList.remove('feedback-ok');
   document.querySelector('[data-answer-hint]').textContent = 'Escolha uma alternativa para continuar.';
   document.querySelector('[data-step="1"] [data-next]').disabled = true;
   renderStep(0);
 });
 
 const releasePage = 'https://github.com/NAGCODE-Dev/Prova-Social/releases';
+const trustedReleasePrefix = '/NAGCODE-Dev/Prova-Social/releases';
+
+// A resposta da API do GitHub é tratada como não confiável: o navegador só
+// deve transformar em href URLs HTTPS oficiais do repositório, sem userinfo
+// nem porta alternativa, para que uma resposta adulterada não vire link
+// arbitrário no site.
+function trustedReleaseUrl(value) {
+  if (typeof value !== 'string' || value.length === 0) return false;
+  let url;
+  try {
+    url = new URL(value);
+  } catch (_) {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.hostname !== 'github.com') return false;
+  if (url.username || url.password || url.port) return false;
+  return url.pathname === trustedReleasePrefix || url.pathname.startsWith(`${trustedReleasePrefix}/`);
+}
+
 const abiAssets = {
   'arm64-v8a': 'app-arm64-v8a-release.apk',
   'armeabi-v7a': 'app-armeabi-v7a-release.apk',
@@ -94,9 +115,15 @@ async function loadRelease() {
     // A página de releases continua sendo um destino utilizável.
   }
 
-  const releaseUrl = release?.html_url || releasePage;
-  if (release?.tag_name) document.querySelector('[data-version]').textContent = `Versão ${release.tag_name} · Android e Web`;
-  const assetFor = abi => (release?.assets || []).find(item => item.name === abiAssets[abi]);
+  const releaseData = release && typeof release === 'object' ? release : null;
+  const releaseUrl = trustedReleaseUrl(releaseData?.html_url) ? releaseData.html_url : releasePage;
+  if (releaseData?.tag_name) document.querySelector('[data-version]').textContent = `Versão ${releaseData.tag_name} · Android e Web`;
+  const assets = Array.isArray(releaseData?.assets) ? releaseData.assets : [];
+  const assetFor = abi => {
+    const name = abiAssets[abi];
+    if (!name) return null;
+    return assets.find(item => item && item.name === name && trustedReleaseUrl(item.browser_download_url)) || null;
+  };
   const abi = await detectAndroidAbi();
   const asset = abi ? assetFor(abi) : null;
 

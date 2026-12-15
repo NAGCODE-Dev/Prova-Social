@@ -97,6 +97,18 @@ class SupabaseBuildConfigTests(unittest.TestCase):
         self.assertNotIn("--dart-define=SUPABASE_URL=", workflow)
         self.assertNotIn("--dart-define=SUPABASE_PUBLISHABLE_KEY=", workflow)
 
+    def test_ci_workflow_pins_every_github_action_to_a_commit_sha(self):
+        workflow = (ROOT / ".github/workflows/flutter-ci.yml").read_text()
+        uses = [
+            line.split("uses:", 1)[1].split("#", 1)[0].strip()
+            for line in workflow.splitlines()
+            if "uses:" in line
+        ]
+        self.assertTrue(uses)
+        for target in uses:
+            with self.subTest(target=target):
+                self.assertRegex(target, r"@[0-9a-f]{40}$")
+
     def test_local_file_is_ignored_and_example_is_template_only(self):
         gitignore = (ROOT / ".gitignore").read_text()
         example = json.loads((ROOT / ".env.supabase.json.example").read_text())

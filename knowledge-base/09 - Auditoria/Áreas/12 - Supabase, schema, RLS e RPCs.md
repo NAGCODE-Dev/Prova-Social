@@ -10,6 +10,59 @@ confianca: alta
 atualizado: 2026-12-15
 ---
 
+## Atualização 2026-12-15 — exclusão de conta
+
+- **Auditoria local contra o schema completo (PostgreSQL 18 descartável,
+  migrations aplicadas):** a limpeza manual anterior do Edge Function
+  `delete-account` apagava `question_comments` e `question_reports` por
+  `author_id`/`reporter_id`, mas essas FKs são `ON DELETE SET NULL` desde
+  `202611070003_moderation.sql` justamente para preservar discussão e
+  moderação de forma anônima. Também fazia nove `DELETE`s REST antes do
+  perfil, sem transação: falha no meio deixava estado parcial.
+- **Mudança local:** `delete-account` agora usa uma única chamada
+  `DELETE /auth/v1/admin/users/{id}` com a service role; no Postgres isso
+  cascateia `auth.users → profiles` na mesma transação, removendo dados com
+  `ON DELETE CASCADE` (favoritos, respostas, coleções, follows, fontes,
+  comunidades, `user_data_exports`, mídia/pacotes) e anonimizando comentários
+  e denúncias com `SET NULL`. Novo `purge.ts`/`purge.test.mjs` (4 casos) e
+  `supabase/tests/account_deletion.sql` no `local_db_test.sh`.
+- **Resíduos sem FK (migration local
+  `202612150003_profile_deletion_cleanup.sql`):** trigger
+  `private.remove_deleted_profile_data()` em `AFTER DELETE ON public.profiles`
+  remove `private.turso_owner_package_usage.owner_id`,
+  `private.turso_upload_rate_limit.user_id` e os sinais da conta excluída em
+  `community_candidates.intent_signals` (JSONB), preservando os sinais de
+  terceiros e apagando a candidata quando o último sinal some. Função
+  `security definer` com `search_path = pg_catalog` e execução revogada de
+  `public`/`anon`/`authenticated`. O teste `account_deletion.sql` cobre
+  remoção, preservação de outra conta e ausência do UUID excluído nos sinais.
+- **Evidência local:** exclusão de `auth.users` remove perfil, favoritos,
+  follows, coleções e mídias; comentário em prova de terceiro permanece com
+  `author_id NULL`; denúncia permanece com `reporter_id NULL`; quotas/rate
+  limit da conta excluída somem e as de terceiros permanecem. Testes Node das
+  funções: 33/33; `node --test supabase/functions/delete-account` → 8/8;
+  `local_db_test.sh` exit 0.
+- **Limites reais ainda abertos (decisão de produto/arquitetura):**
+  - `exams.author_id` e `communities.owner_id` são `NOT NULL ... ON DELETE
+    CASCADE`: excluir a conta ainda apaga provas publicadas e comunidades
+    próprias, incluindo tentativas/comentários/favoritos de terceiros ligados
+    a elas. Isso contradiz o texto de privacidade/termos (“conteúdo publicado
+    permanece, sem a sua autoria”) e o comentário anterior da função.
+  - Objetos no Storage e BLOBs no Turso não são removidos (`media_assets` e
+    `content_files` só perdem metadados); a limpeza de binários exige decisão
+    de retenção/arquitetura.
+  - **Deploy em 2026-12-15:** `delete-account` corrigido publicado (versão 3,
+    `verify_jwt: true`) e `export-user-data` publicado (versão 1,
+    `verify_jwt: true`) via `supabase functions deploy --use-api` (o bundle
+    Docker local falhou por problema de overlay do daemon). Smoke test sem
+    `Authorization` → 401 nos dois; `OPTIONS` em `delete-account` → 204. A
+    migration `202612150003` continua **não aplicada** no remoto:
+    `delete-account` já opera com a cascata de Auth (`profiles`) e só deixa de
+    limpar os resíduos sem FK até a migration. `export-user-data` responde 503
+    fail-closed até `202612140001` ser aplicada. A trigger pressupõe as
+    tabelas `private.turso_*` das migrations locais anteriores, então qualquer
+    aplicação remota precisa reconciliar essas migrations antes ou em ordem.
+
 ## Sondagem somente leitura em 2026-12-15
 
 - `supabase migration list --linked` e `db diff --linked` continuam

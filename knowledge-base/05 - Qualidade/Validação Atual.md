@@ -184,6 +184,64 @@ rodada permanece nos registros de auditoria; esta nota consolida o estado vigent
   histórico oficial de migrations e comportamento da busca corrigida contra
   produção.
 
+## Rodada 2026-12-15 — exclusão de conta e anonimização
+
+- **Auditoria local:** `delete-account` fazia limpeza manual de 9 tabelas via
+  REST antes de apagar o perfil e o usuário Auth. O schema declara
+  `question_comments.author_id` e `question_reports.reporter_id` como
+  `ON DELETE SET NULL` para preservar discussão/moderação sem autoria; a
+  função apagava essas linhas e ainda podia ficar parcial em caso de erro no
+  meio.
+- **Correção local (não publicada):** `purge.ts` substitui a limpeza manual
+  por um único `DELETE /auth/v1/admin/users/{id}`; a cascata
+  `auth.users → profiles` remove dados com `ON DELETE CASCADE` e anonimiza o
+  que usa `SET NULL` na mesma transação.
+- **Testes:** `node --test` em `supabase/functions/delete-account` → **8/8**
+  (4 do handler + 4 novos de `purge.ts`); suíte das funções → 25/25;
+  novo `supabase/tests/account_deletion.sql` ligado a
+  `scripts/local_db_test.sh` → **exit 0** (perfil/dados pessoais removidos;
+  comentário e denúncia preservados anonimizados; prova de terceiro intacta).
+- **Limites ainda abertos após a limpeza local:** excluir a conta ainda
+  cascateia e apaga provas publicadas e comunidades próprias (com dados de
+  terceiros), pois `exams.author_id` e `communities.owner_id` são `NOT NULL ON
+  DELETE CASCADE`; objetos no Storage/Turso também permanecem. A nova migration
+  `202612150003_profile_deletion_cleanup.sql` adiciona trigger em
+  `public.profiles` que limpa `private.turso_owner_package_usage`,
+  `private.turso_upload_rate_limit` e os sinais da conta excluída em
+  `community_candidates.intent_signals` (preservando os de terceiros). Ela
+  também não foi aplicada no remoto; falta autorização para migrations.
+- **Publicação em 2026-12-15:** `delete-account` (v3) e `export-user-data`
+  (v1) foram publicadas com `verify_jwt: true` via
+  `supabase functions deploy --use-api`; smoke test sem auth retorna 401 em
+  ambas. `delete-account` já usa a cascata do Auth; `export-user-data`
+  responde 503 fail-closed até `202612140001` ser aplicada no remoto. O site
+  não foi publicado localmente: o deploy do workflow depende do build Flutter
+  Web + páginas SEO + `assetlinks.json` a partir de `main`.
+
+## Rodada 2026-12-15 — allowlist de links de release no site e pinning de Actions
+
+- **Site (`site/app.js`):** `trustedReleaseUrl` só aceita HTTPS, host exato
+  `github.com`, sem userinfo ou porta alternativa, e caminho sob
+  `/NAGCODE-Dev/Prova-Social/releases`. `html_url` e cada
+  `browser_download_url` são validados antes de virar `href`; se o asset não
+  for confiável, o botão usa a página oficial de releases e exibe o fallback
+  com os três ABIs. `site/tests/site.test.cjs` ganhou 3 testes (allowlist com
+  URLs forjadas; metadados de release não confiáveis; página confiável pareada
+  com asset não confiável) → **19/19**.
+- **CI (`tool/test_supabase_build_config.py`):** teste novo garante que toda
+  linha `uses:` de `.github/workflows/flutter-ci.yml` termina em SHA de 40
+  hexadecimais → **8/8**.
+- **Links externos no app:** revisados `exam_details.dart` e `result_page.dart`
+  (usam `exam.safeSourceUrl`, que só admite HTTPS com host) e
+  `search_page.dart` (monta `Uri.https` fixo em `www.google.com`). Não há
+  `launchUrl` com URL bruta de servidor nesses pontos.
+- **Verificação:** `dart format --set-exit-if-changed` 0 alterações;
+  `flutter analyze` sem issues; `flutter test` **799 aprovados / 4
+  ignorados**; `bash qa/run_static.sh` exit 0; `node --test` das funções
+  **33/33**; `sh scripts/local_db_test.sh` exit 0.
+- **Não verificado:** deploy real das funções/migrations e comportamento dos
+  links em navegador/dispositivo físico.
+
 ## Baseline histórica
 
 - **2026-11-11 (`1a2b3c4`):** 502 aprovados, 1 ignorado, 4 falhas (fixtures não

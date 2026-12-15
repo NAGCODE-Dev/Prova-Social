@@ -70,6 +70,17 @@ pessoa, com as restrições aprovadas:
   [[../../05 - Qualidade/Runbook — diff do schema remoto|runbook do schema]].
 - `delete-account` não precisou de alteração: o cascade de `profiles` remove as
   linhas de controle.
+- **Atualização 2026-12-15:** `delete-account` passou a usar um único `DELETE`
+  administrativo do usuário no Auth, apoiado na cascata
+  `auth.users → profiles`; a limpeza manual anterior apagava comentários e
+  denúncias que o schema preserva com `ON DELETE SET NULL`. A migration
+  `202612150003_profile_deletion_cleanup.sql` adiciona trigger em
+  `public.profiles` para remover resíduos sem FK (`private.turso_*` de
+  quotas/rate limit e sinais da conta em `community_candidates.intent_signals`).
+  Em 2026-12-15 a `export-user-data` foi publicada (v1, `verify_jwt: true`);
+  continua retornando 503 fail-closed até a migration `202612140001` ser
+  aplicada no remoto. Ver
+  [[../../09 - Auditoria/Áreas/12 - Supabase, schema, RLS e RPCs|Área 12]].
 - A página de privacidade ganhou o botão “Exportar dados da conta” e mensagens
   específicas para 401, 413, 429, 502 e 503.
 - Limite conhecido: a exportação de provas publicadas não inclui gabarito; isso

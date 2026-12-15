@@ -136,6 +136,10 @@ echo "Executando testes de hardening do banco"
 psql "$test_uri" -v ON_ERROR_STOP=1 \
   -f "$repo_dir/supabase/tests/db_hardening.sql"
 
+echo "Executando testes de exclusão de conta"
+psql "$test_uri" -v ON_ERROR_STOP=1 \
+  -f "$repo_dir/supabase/tests/account_deletion.sql"
+
 echo "Executando testes da busca pública de provas"
 psql "$test_uri" -v ON_ERROR_STOP=1 \
   -f "$repo_dir/supabase/tests/search_exams.sql"
