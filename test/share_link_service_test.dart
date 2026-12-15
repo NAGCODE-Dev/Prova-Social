@@ -16,6 +16,23 @@ void main() {
     expect(question.questionStableId, questionStableId);
   });
 
+  test('questionLink recusa stableId ausente em vez de gerar link morto', () {
+    expect(ShareLinkService.questionLink(examId, null), isNull);
+    expect(ShareLinkService.questionLink(examId, ''), isNull);
+    expect(
+      ShareLinkService.questionLink(examId, questionStableId)?.toString(),
+      contains('/questao/$questionStableId'),
+    );
+  });
+
+  test('questionLink valida o formato que parse aceita', () {
+    const uuid = '1a9212b2-9d58-83ea-aaf0-31857216bc8c';
+    expect(ShareLinkService.questionLink(examId, uuid), isNull);
+    expect(ShareLinkService.questionLink(examId, 'MAIUSCULA'), isNull);
+    expect(ShareLinkService.questionLink(examId, 'com espaco'), isNull);
+    expect(ShareLinkService.questionLink(examId, 'slug-valido-1'), isNotNull);
+  });
+
   test('rejects unknown routes and malformed identifiers', () {
     expect(ShareLinkService.parse('/outro/$examId'), isNull);
     expect(ShareLinkService.parse('/provas/../../secrets'), isNull);
@@ -35,5 +52,30 @@ void main() {
     const legacyQuestionUrl =
         '/provas/$examId/questao/1a9212b2-9d58-83ea-aaf0-31857216bc8c';
     expect(ShareLinkService.parse(legacyQuestionUrl), isNull);
+  });
+
+  test('aceita rota interna path-only e HTTPS do host oficial', () {
+    expect(ShareLinkService.parse('/provas/$examId')?.examId, examId);
+    expect(
+      ShareLinkService.parse('https://prova-social.pages.dev/provas/$examId')
+          ?.examId,
+      examId,
+    );
+  });
+
+  test('rejeita links forjados por host, scheme, userinfo e porta', () {
+    const forged = <String>[
+      'https://evil.example/provas/$examId',
+      'http://prova-social.pages.dev/provas/$examId',
+      'provasocial://login-callback/provas/$examId',
+      'provasocial://prova-social.pages.dev/provas/$examId',
+      'provasocial:/provas/$examId',
+      'https://user@prova-social.pages.dev/provas/$examId',
+      'https://prova-social.pages.dev:8443/provas/$examId',
+      '//prova-social.pages.dev/provas/$examId',
+    ];
+    for (final route in forged) {
+      expect(ShareLinkService.parse(route), isNull, reason: route);
+    }
   });
 }

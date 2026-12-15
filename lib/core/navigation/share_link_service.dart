@@ -13,10 +13,33 @@ class ShareLinkService {
   static Uri question(String examId, String questionStableId) =>
       Uri.https(host, '/provas/$examId/questao/$questionStableId');
 
+  /// Link público de questão só existe com stable_id: usar o UUID da
+  /// questão produz URL que [parse] rejeita (legado) — um link morto
+  /// copiado comemorando sucesso. Retorna null nesse caso.
+  static Uri? questionLink(String examId, String? questionStableId) {
+    final stableId = questionStableId?.trim() ?? '';
+    if (!_isValidStableId(stableId)) return null;
+    return question(examId, stableId);
+  }
+
+  /// Aceita somente rotas internas path-only (`/provas/...`, usadas por
+  /// `onGenerateRoute`/`initialRoute`) e links públicos HTTPS do host oficial.
+  /// Qualquer outro host ou custom scheme — inclusive `provasocial://`, que é
+  /// exclusivo do callback de autenticação — é rejeitado.
+  static bool _isAllowedUri(Uri uri) {
+    final isInternalPath =
+        uri.scheme.isEmpty && uri.host.isEmpty && uri.userInfo.isEmpty;
+    if (isInternalPath) return uri.path.startsWith('/');
+    return uri.scheme == 'https' &&
+        uri.host == host &&
+        uri.userInfo.isEmpty &&
+        uri.port == 443;
+  }
+
   static ShareLinkDestination? parse(String? route) {
     if (route == null || route.isEmpty) return null;
     final uri = Uri.tryParse(route);
-    if (uri == null) return null;
+    if (uri == null || !_isAllowedUri(uri)) return null;
     final segments = uri.pathSegments;
     if (segments.length < 2 || segments.first != 'provas') return null;
     final examId = segments[1];
